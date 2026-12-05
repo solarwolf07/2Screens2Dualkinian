@@ -25,6 +25,15 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 150
     steps:
+      - name: Free disk space and add swap
+        # The native build is large; a silent Gradle exit in duo-0.1.0's first run looked like memory pressure.
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android/sdk/ndk/2[0-5]* /opt/ghc /usr/local/.ghcup /usr/share/swift || true
+          sudo swapoff -a || true
+          sudo fallocate -l 8G /mnt/duo-swap && sudo chmod 600 /mnt/duo-swap && sudo mkswap /mnt/duo-swap && sudo swapon /mnt/duo-swap
+          free -h
+          df -h / /mnt
+
       - uses: actions/checkout@v4
         with:
           submodules: recursive
@@ -131,9 +140,20 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-          CMAKE_BUILD_PARALLEL_LEVEL: "4"
-        # Own application ID, so it installs next to a normal 2 Ship 2 Harkinian.
-        run: ./gradlew :app:assembleRelease -PtwoShipApplicationId=com.mmrandods.twoship --console=plain
+        # Own application ID, so it installs next to a normal 2 Ship 2 Harkinian. The output goes to a file too, so a
+        # failure's cause can be printed at the end of the step instead of being lost among compiler warnings.
+        run: |
+          set -o pipefail
+          if ! ./gradlew :app:assembleRelease -PtwoShipApplicationId=com.mmrandods.twoship --console=plain --stacktrace 2>&1 | tee "$RUNNER_TEMP/gradle.log"; then
+            echo "::group::Errors from the build output"
+            grep -n -E "error:|error G|FAILED|What went wrong|Exception|Killed|daemon" "$RUNNER_TEMP/gradle.log" | grep -v "warning:" | head -80 || true
+            echo "::endgroup::"
+            echo "::group::Last lines of the build output"
+            tail -n 120 "$RUNNER_TEMP/gradle.log"
+            echo "::endgroup::"
+            free -h; df -h /
+            exit 1
+          fi
 
       - name: Remove temporary signing key
         if: always()

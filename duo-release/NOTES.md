@@ -13,8 +13,10 @@ Swap pages with the **Z** and **R** buttons on the left and right edges of the b
   state: a check mark (collected), a yellow diamond (in logic), a padlock (not in logic yet), a slash (skipped).
   It follows you from area to area. Use the arrows to browse, the grid button for **all areas** (with yellow
   in-logic counts), and the cross button to jump back to where you are. Drag to scroll.
-- **Hints:** tap a check to see its name, area and state, and a general tip for that kind of check. Written
-  hints for individual checks will come in later builds.
+- **Hints:** tap a check to see its name, area and state, a general tip for that kind of check and, for 20
+  checks so far, a written **hint** with a **Show solution** button. A blue **?** marks those checks: the Clock
+  Town side quests (Kafei and Anju, the postman, Keaton, Madame Aroma), the Moon's Tear and all four Title Deed
+  trades with their Pieces of Heart, the Gossip Stone grotto, Garo's Mask, Grog and Evan. More come later.
 - **Quest Status:** remains, sword and shield, songs, Bombers' Notebook, quiver, bomb bag and Pieces of Heart, in
   the pause screen's own layout.
 - **Masks:** your masks in the pause screen's mask grid.
