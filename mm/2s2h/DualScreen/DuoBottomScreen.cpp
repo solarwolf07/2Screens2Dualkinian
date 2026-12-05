@@ -78,6 +78,7 @@ enum ButtonStyle { BUTTONS_FULL, BUTTONS_COMPACT, BUTTONS_NONE };
 
 constexpr float kTapSlop = 6.0f;
 constexpr int kOcarinaPressFrames = 3;
+constexpr int kOcarinaTimeoutDraws = 10; // give up if the player never reads the press (e.g. a cutscene starts)
 
 enum Target { T_NONE, T_SIDE_LEFT, T_SIDE_RIGHT, T_PAGE, T_C_LEFT, T_C_DOWN, T_C_RIGHT, T_OCARINA };
 
@@ -93,6 +94,7 @@ bool sStatsDragging = false;
 u16 sTouchButtons = 0;
 u16 sPrevTouchButtons = 0;
 int sOcarinaPendingFrames = 0; // while > 0, C-left plays the ocarina (VB_GET_ITEM_ON_BUTTON)
+int sOcarinaTimeout = 0;       // bottom-screen draws left before a pending ocarina press is dropped
 
 int CurrentPage() {
     int page = CVarGetInteger(DUO_CVAR_PAGE, PAGE_MAP);
@@ -476,6 +478,7 @@ void HandleTouch(PlayState* play) {
                         // A short C-left press goes through the game's normal item-button code; our
                         // VB_GET_ITEM_ON_BUTTON handler makes that press use the ocarina.
                         sOcarinaPendingFrames = kOcarinaPressFrames;
+                        sOcarinaTimeout = kOcarinaTimeoutDraws;
                     } else {
                         Audio_PlaySfx(NA_SE_SY_ERROR);
                     }
@@ -546,6 +549,9 @@ void RegisterDuoBottomScreen() {
 static RegisterShipInitFunc initFunc(RegisterDuoBottomScreen);
 
 extern "C" void DuoBottomScreen_Draw(PlayState* play, Gfx** gfxp) {
+    if (sOcarinaTimeout > 0 && --sOcarinaTimeout == 0) {
+        sOcarinaPendingFrames = 0;
+    }
     HandleTouch(play);
 
     // Backdrop: black first (the panel art is translucent), then the page's pause panel stretched over the buffer.
