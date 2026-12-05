@@ -2229,10 +2229,12 @@ void MapDisp_DuoDrawMinimapInBox(PlayState* play, s32 x0, s32 y0, s32 x1, s32 y1
         globalScale = 1.0f;
     }
 
-    hadMode = CVarExists(elem->modeCvar);
-    hadScale = CVarExists(elem->scaleCvar);
-    savedMode = CVarGetInteger(elem->modeCvar, HUD_EDITOR_ELEMENT_MODE_VANILLA);
-    savedScale = CVarGetFloat(elem->scaleCvar, 1.0f);
+    // Whether the user ever set these (CVarExists is declared but not implemented in this libultraship): an unset
+    // CVar returns the sentinel default.
+    savedMode = CVarGetInteger(elem->modeCvar, -12345);
+    savedScale = CVarGetFloat(elem->scaleCvar, -12345.0f);
+    hadMode = savedMode != -12345;
+    hadScale = savedScale != -12345.0f;
     savedCurX = sMapDisp.minimapCurX;
     savedCurY = sMapDisp.minimapCurY;
     savedBaseX = sMapDisp.minimapBaseX;
