@@ -85,7 +85,10 @@ No cmake or Android SDK on the dev PC. Changed files are syntax-checked with g++
 include paths, header-only copies of ImGui (v1.91.9b-docking with libultraship's config patch), spdlog, json,
 SDL2, tinyxml2, thread-pool, stb_image, the `CVAR_*` defines from `CMake/*-cvars.cmake`, and, for the Android
 pass, `-D__ANDROID__` with Khronos EGL/GLES3 headers and small JNI/NDK stubs. This catches compile errors before
-the ~1 hour CI run; it does not link.
+the ~20 minute CI run; it does not link. Lesson from duo-0.1.0: libultraship declares some bridge functions it
+never implements (`CVarExists`), so check that any new LUS call has a definition in `libultraship/src`.
+If CI fails without an obvious message, download the raw job log through the API (`gh run view --log` can be
+truncated); the build step prints its errors at the end.
 
 ## 7. Next steps (RECOMMENDED)
 

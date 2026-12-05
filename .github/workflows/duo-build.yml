@@ -11,6 +11,10 @@ name: Duo APK
 on:
   push:
     branches: [android-duo]
+    paths-ignore: # docs only: no new build
+      - "CLAUDE.md"
+      - "PROJECT_PLAN.md"
+      - "README.md"
   workflow_dispatch:
 
 permissions:
