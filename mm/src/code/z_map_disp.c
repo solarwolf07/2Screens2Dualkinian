@@ -2187,3 +2187,84 @@ void MapDisp_UpdateDungeonMap(PlayState* play) {
         }
     }
 }
+
+// #region 2Screens2Dualkinian [Dual Screen] bottom-screen minimap
+// Draws the minimap centred in [x0,x1)x[y0,y1) and zoomed to fit (at most maxZoom). The HUD Editor's minimap
+// mode and scale, and the minimap's position, are pointed at that spot for this one call and restored right after,
+// so the room map, door and chest marks and the compass arrow all move and scale together. Used by the bottom
+// screen (2s2h/DualScreen/DuoBottomScreen.cpp); the swap animation's previous room is not drawn there.
+void MapDisp_DuoDrawMinimapInBox(PlayState* play, s32 x0, s32 y0, s32 x1, s32 y1, f32 maxZoom) {
+    const HudEditorElement* elem = &hudEditorElements[HUD_EDITOR_ELEMENT_MINIMAP];
+    MapDataRoom* mapDataRoom;
+    s32 width;
+    s32 height;
+    f32 zoom;
+    f32 globalScale;
+    u8 hadMode;
+    u8 hadScale;
+    s32 savedMode;
+    f32 savedScale;
+    s16 savedCurX;
+    s16 savedCurY;
+    s16 savedBaseX;
+    s16 savedBaseY;
+    s32 savedPrevRoom;
+
+    if ((sMapDisp.mapDataScene == NULL) || (sSceneNumRooms == 0) || (sMapDisp.curRoom < 0)) {
+        return;
+    }
+    mapDataRoom = &sMapDisp.mapDataScene->rooms[sMapDisp.curRoom];
+    if (mapDataRoom->mapId == MAP_DATA_NO_MAP) {
+        return;
+    }
+    MapDisp_GetMapTexDim(mapDataRoom, &width, &height);
+    if ((width <= 0) || (height <= 0) || (x1 <= x0) || (y1 <= y0)) {
+        return;
+    }
+    zoom = MIN((f32)(x1 - x0) / width, (f32)(y1 - y0) / height);
+    zoom = MIN(zoom, maxZoom);
+    zoom = MAX(zoom, 0.5f);
+    globalScale = CVarGetFloat("gHudEditor.GlobalScale", 1.0f);
+    if (globalScale <= 0.0f) {
+        globalScale = 1.0f;
+    }
+
+    hadMode = CVarExists(elem->modeCvar);
+    hadScale = CVarExists(elem->scaleCvar);
+    savedMode = CVarGetInteger(elem->modeCvar, HUD_EDITOR_ELEMENT_MODE_VANILLA);
+    savedScale = CVarGetFloat(elem->scaleCvar, 1.0f);
+    savedCurX = sMapDisp.minimapCurX;
+    savedCurY = sMapDisp.minimapCurY;
+    savedBaseX = sMapDisp.minimapBaseX;
+    savedBaseY = sMapDisp.minimapBaseY;
+    savedPrevRoom = sMapDisp.prevRoom;
+
+    // "Movable (Align Center)" keeps the coordinates as given (no screen-edge anchoring), and turns on the scaled
+    // drawing paths.
+    CVarSetInteger(elem->modeCvar, HUD_EDITOR_ELEMENT_MODE_MOVABLE_43);
+    CVarSetFloat(elem->scaleCvar, zoom / globalScale);
+    sMapDisp.minimapCurX = (s16)(((x0 + x1) / 2.0f) - (width * zoom) / 2.0f);
+    sMapDisp.minimapCurY = (s16)(((y0 + y1) / 2.0f) - (height * zoom) / 2.0f);
+    sMapDisp.minimapBaseX = sMapDisp.minimapCurX;
+    sMapDisp.minimapBaseY = sMapDisp.minimapCurY;
+    sMapDisp.prevRoom = sMapDisp.curRoom;
+
+    Map_DrawMinimap(play);
+
+    sMapDisp.minimapCurX = savedCurX;
+    sMapDisp.minimapCurY = savedCurY;
+    sMapDisp.minimapBaseX = savedBaseX;
+    sMapDisp.minimapBaseY = savedBaseY;
+    sMapDisp.prevRoom = savedPrevRoom;
+    if (hadMode) {
+        CVarSetInteger(elem->modeCvar, savedMode);
+    } else {
+        CVarClear(elem->modeCvar);
+    }
+    if (hadScale) {
+        CVarSetFloat(elem->scaleCvar, savedScale);
+    } else {
+        CVarClear(elem->scaleCvar);
+    }
+}
+// #endregion

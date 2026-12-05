@@ -3,6 +3,7 @@ on:
   push:
     branches-ignore:
       - android
+      - android-duo # 2Screens2Dualkinian: built by duo-build.yml
       - release/android-*
       - platform-integration
     tags-ignore:

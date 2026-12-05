@@ -1,0 +1,187 @@
+# 2Screens2Dualkinian: builds the Retroid Pocket Duo APK and publishes it as a versioned release (from
+# duo-release/VERSION and duo-release/NOTES.md) and as the rolling "latest-duo" pre-release, so it can be
+# downloaded on the device from a fixed link:
+#   https://github.com/<owner>/<repo>/releases/download/latest-duo/2S2H-Duo.apk
+# Based on linkzenic's android-release.yml.
+#
+# Required repository secrets (Settings -> Secrets and variables -> Actions):
+#   ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
+name: Duo APK
+
+on:
+  push:
+    branches: [android-duo]
+  workflow_dispatch:
+
+permissions:
+  contents: write # needed to publish releases
+
+concurrency:
+  group: duo-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y $(cat .github/workflows/apt-deps.txt) libzip-dev zipcmp zipmerge ziptool file
+
+      - name: Install SDL 2.28.5
+        run: |
+          wget -q https://github.com/libsdl-org/SDL/releases/download/release-2.28.5/SDL2-2.28.5.tar.gz
+          tar -xzf SDL2-2.28.5.tar.gz
+          cd SDL2-2.28.5
+          ./configure --enable-hidapi-libusb > /dev/null
+          make -j4 > /dev/null
+          sudo make install > /dev/null
+          sudo cp -av /usr/local/lib/libSDL* /lib/x86_64-linux-gnu/
+
+      - name: Install tinyxml2 10.0.0
+        run: |
+          sudo apt-get remove -y libtinyxml2-dev
+          wget -q https://github.com/leethomason/tinyxml2/archive/refs/tags/10.0.0.tar.gz
+          tar -xzf 10.0.0.tar.gz
+          cmake -S tinyxml2-10.0.0 -B tinyxml2-10.0.0/build > /dev/null
+          cmake --build tinyxml2-10.0.0/build -j4 > /dev/null
+          sudo cmake --install tinyxml2-10.0.0/build > /dev/null
+
+      - name: Generate bundled support archive
+        run: |
+          cmake --no-warn-unused-cli -H. -Bbuild-cmake -GNinja -DCMAKE_BUILD_TYPE:STRING=Release
+          cmake --build build-cmake --config Release --target Generate2ShipOtr -j4
+
+      - name: Bundle generated support archive
+        run: |
+          support_archive=""
+          for candidate in 2ship.o2r build-cmake/mm/2ship.o2r build-cmake/2ship.o2r; do
+            if [ -f "$candidate" ]; then
+              support_archive="$candidate"
+              break
+            fi
+          done
+          if [ -z "$support_archive" ]; then
+            echo "Generated 2ship.o2r support archive was not found."
+            find . -name '2ship.o2r' -print
+            exit 1
+          fi
+          mkdir -p Android/app/src/main/assets
+          cp "$support_archive" Android/app/src/main/assets/2ship.o2r
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: duo-gradle-${{ runner.os }}-${{ hashFiles('Android/**/*.gradle', 'Android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: duo-gradle-${{ runner.os }}-
+
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/vcpkg/archives
+          key: duo-vcpkg-a073c28e52d920cb2465a17512324b3b6684d03a-arm64-android
+
+      - name: Install Android build tools
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;26.0.10792818" "cmake;3.30.3" > /dev/null
+
+      - name: Install Android vcpkg dependencies
+        env:
+          VCPKG_ROOT: ${{ github.workspace }}/build/vcpkg
+        run: |
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/26.0.10792818"
+          export ANDROID_NDK_ROOT="$ANDROID_NDK_HOME"
+          mkdir -p build
+          git clone https://github.com/microsoft/vcpkg.git "$VCPKG_ROOT" --depth 1
+          git -C "$VCPKG_ROOT" fetch --depth 1 origin a073c28e52d920cb2465a17512324b3b6684d03a
+          git -C "$VCPKG_ROOT" checkout --detach a073c28e52d920cb2465a17512324b3b6684d03a
+          "$VCPKG_ROOT/bootstrap-vcpkg.sh"
+          "$VCPKG_ROOT/vcpkg" install --triplet arm64-android zlib libpng libogg libvorbis opus opusfile
+
+      - name: Prepare release signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          for v in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [ -z "${!v}" ]; then echo "::error::Missing repository secret $v"; exit 1; fi
+          done
+          umask 077
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/duo-release.jks"
+
+      - name: Build ARM64 APK
+        working-directory: Android
+        env:
+          VCPKG_ROOT: ${{ github.workspace }}/build/vcpkg
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/duo-release.jks
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          CMAKE_BUILD_PARALLEL_LEVEL: "4"
+        # Own application ID, so it installs next to a normal 2 Ship 2 Harkinian.
+        run: ./gradlew :app:assembleRelease -PtwoShipApplicationId=com.mmrandods.twoship --console=plain
+
+      - name: Remove temporary signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/duo-release.jks"
+
+      - name: Collect APK
+        run: |
+          APK=$(find Android/app/build/outputs/apk/release -maxdepth 1 -name '*.apk' -print -quit)
+          test -n "$APK"
+          BT=$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)
+          "$ANDROID_HOME/build-tools/$BT/apksigner" verify "$APK"
+          cp "$APK" 2S2H-Duo.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 2S2H-Duo
+          path: 2S2H-Duo.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Publish versioned release
+        # One release per version in duo-release/VERSION, with duo-release/NOTES.md as its patch notes. Bump
+        # VERSION (and rewrite NOTES.md) for each new test build; pushes that keep the same VERSION only refresh
+        # latest-duo below. If duo-release/EXPERIMENTAL exists, the release is published as a pre-release.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(tr -d '[:space:]' < duo-release/VERSION)
+          test -n "$VERSION"
+          if gh release view "$VERSION" > /dev/null 2>&1; then
+            echo "Release $VERSION already exists; not creating it again."
+          else
+            cp 2S2H-Duo.apk "2S2H-Duo-$VERSION.apk"
+            if [ -f duo-release/EXPERIMENTAL ]; then
+              gh release create "$VERSION" "2S2H-Duo-$VERSION.apk" --target "$GITHUB_SHA" --prerelease \
+                --title "2Screens2Dualkinian $VERSION (EXPERIMENTAL - work-in-progress test build)" \
+                --notes-file duo-release/NOTES.md
+            else
+              gh release create "$VERSION" "2S2H-Duo-$VERSION.apk" --target "$GITHUB_SHA" \
+                --title "2Screens2Dualkinian $VERSION (Duo test build)" --notes-file duo-release/NOTES.md
+            fi
+          fi
+
+      - name: Publish latest-duo pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest-duo --yes --cleanup-tag || true
+          gh release create latest-duo 2S2H-Duo.apk --prerelease --target "$GITHUB_SHA" \
+            --title "Latest Duo test build" \
+            --notes "Automatic test build of ${GITHUB_SHA::7} on ${GITHUB_REF_NAME}. Not an official 2 Ship 2 Harkinian release."

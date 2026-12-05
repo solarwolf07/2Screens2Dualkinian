@@ -1,4 +1,5 @@
 #include "BenPort.h"
+#include "2s2h/DualScreen/DualScreenHUD.h"
 #include <iostream>
 #include <algorithm>
 #include <filesystem>
@@ -1438,6 +1439,8 @@ void RunCommands(Gfx* Commands, int time, int step, int denom, int count) {
             (time == denom) ? std::unordered_map<Mtx*, MtxF>() : FrameInterpolation_Interpolate((float)time / denom);
         intp->mInterpolationT = (float)time / denom;
         wnd->DrawAndRunGraphicsCommands(Commands, mtx_replacements);
+        // 2Screens2Dualkinian: present the bottom-screen buffer on a second display, if one is attached.
+        DualScreenHUD_PresentFrame();
         intp->mInterpolationIndex++;
     }
     ImGui::PopStyleColor();

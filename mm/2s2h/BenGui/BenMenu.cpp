@@ -1,4 +1,5 @@
 #include "BenMenu.h"
+#include "2s2h/DualScreen/DualScreenHUD.h"
 #include "BenGui.hpp"
 #include "UIWidgets.hpp"
 #include "BenPort.h"
@@ -1297,6 +1298,81 @@ void BenMenu::AddSettings() {
     path.column = SECTION_COLUMN_2;
     AddWidget(path,"Touch Button Assignments",WIDGET_SEPARATOR_TEXT).PreFunc(integratedOnly);
     AddWidget(path,"Assign Touch Buttons",WIDGET_CUSTOM).PreFunc(integratedOnly).CustomFunction(DrawTouchAssignments);
+#endif
+
+#if defined(__ANDROID__)
+    // 2Screens2Dualkinian: every dual-screen option in one place.
+    {
+        static const std::unordered_map<int32_t, const char*> duoItemButtons = {
+            { 0, "Full" }, { 1, "Compact" }, { 2, "None" }
+        };
+        static const std::unordered_map<int32_t, const char*> duoFont = { { 0, "Plain" }, { 1, "Game" } };
+        static const std::unordered_map<int32_t, const char*> duoTextSize = {
+            { 0, "Small" }, { 1, "Normal" }, { 2, "Large" }
+        };
+        WidgetPath duo = { "Settings", "Dual Screen", SECTION_COLUMN_1 };
+        AddSidebarEntry("Settings", "Dual Screen", 1);
+        AddWidget(duo, "Bottom Screen", WIDGET_SEPARATOR_TEXT);
+        AddWidget(duo, "Use Bottom Screen", WIDGET_CVAR_CHECKBOX)
+            .CVar(DUO_CVAR_ENABLED)
+            .Options(CheckboxOptions().DefaultValue(true).Tooltip(
+                "On dual-screen devices (e.g. Retroid Pocket Duo), shows the minimap, touch buttons, randomizer "
+                "checklist, Quest Status, Masks and run stats on the second screen. Swap pages with the Z and R "
+                "buttons on its left and right edges. Has no effect if no second screen is attached."));
+        AddWidget(duo, "Minimap on Bottom Screen", WIDGET_CVAR_CHECKBOX)
+            .CVar(DUO_CVAR_MINIMAP_ON_BOTTOM)
+            .Options(CheckboxOptions().DefaultValue(true).Tooltip(
+                "Moves the minimap from the main screen to the bottom screen's map page."));
+        AddWidget(duo, "Map Page Item Buttons", WIDGET_CVAR_COMBOBOX)
+            .CVar(DUO_CVAR_MAP_BUTTONS)
+            .Options(ComboboxOptions()
+                         .ComboMap(&duoItemButtons)
+                         .DefaultIndex(0)
+                         .Tooltip("Touch C-buttons and an Ocarina button on the map page. Full: C-buttons in a "
+                                  "diamond. Compact: one row along the bottom. None: hidden."));
+        AddWidget(duo, "Checklist Page Item Buttons", WIDGET_CVAR_COMBOBOX)
+            .CVar(DUO_CVAR_CHECKLIST_BUTTONS)
+            .Options(ComboboxOptions()
+                         .ComboMap(&duoItemButtons)
+                         .DefaultIndex(1)
+                         .Tooltip("Touch C-buttons and an Ocarina button under the randomizer checklist. The list "
+                                  "gets shorter to make room for them."));
+        AddWidget(duo, "Settings Menu", WIDGET_SEPARATOR_TEXT);
+        AddWidget(duo, "Settings Menu on Bottom Screen", WIDGET_CVAR_CHECKBOX)
+            .CVar(DUO_CVAR_MENU_ON_BOTTOM)
+            .Options(CheckboxOptions().DefaultValue(true).Tooltip(
+                "Shows this settings menu on the bottom screen (touch or controller to navigate) instead of over "
+                "the game. L/R change the top tab, L2/R2 the section, B closes the menu."));
+        AddWidget(duo, "Swap A/B in Menu", WIDGET_CVAR_CHECKBOX)
+            .CVar(DUO_CVAR_MENU_SWAP_AB)
+            .Options(CheckboxOptions().DefaultValue(false).Tooltip(
+                "Swaps the select (A) and back (B) buttons in the bottom-screen menu."));
+        AddWidget(duo, "Randomizer Checklist", WIDGET_SEPARATOR_TEXT);
+        AddWidget(duo, "Bottom Screen Font", WIDGET_CVAR_COMBOBOX)
+            .CVar(DUO_CVAR_GAME_FONT)
+            .Options(ComboboxOptions()
+                         .ComboMap(&duoFont)
+                         .DefaultIndex(1)
+                         .Tooltip("Game: the game's own text font. Plain: a small fixed-width font that is easier "
+                                  "to read for long check names."));
+        AddWidget(duo, "Checklist Text Size", WIDGET_CVAR_COMBOBOX)
+            .CVar(DUO_CVAR_TEXT_SIZE)
+            .Options(ComboboxOptions()
+                         .ComboMap(&duoTextSize)
+                         .DefaultIndex(1)
+                         .Tooltip("Size of the check names in the list (Game font only)."));
+        AddWidget(duo, "Only Show In-Logic Checks", WIDGET_CVAR_CHECKBOX)
+            .CVar(DUO_CVAR_LOGIC_ONLY)
+            .Options(CheckboxOptions().DefaultValue(false).Tooltip(
+                "Hides checks that are collected, skipped or not reachable yet."));
+        AddWidget(duo, "Hints", WIDGET_SEPARATOR_TEXT);
+        AddWidget(duo, "Enable Hints", WIDGET_CVAR_CHECKBOX)
+            .CVar(DUO_CVAR_HINTS)
+            .Options(CheckboxOptions().DefaultValue(true).Tooltip(
+                "Tap a check in the checklist to open its hint page. Hints say how to reach a check, never what is "
+                "in it. Every check has a general tip for its kind; written hints for individual checks are still "
+                "being added, and a blue ? marks the checks that have one."));
+    }
 #endif
 
     path = { "Settings", "Controller HUD", SECTION_COLUMN_1 };

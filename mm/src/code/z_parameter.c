@@ -8,6 +8,7 @@
 
 #include "archives/icon_item_static/icon_item_static_yar.h"
 #include "interface/parameter_static/parameter_static.h"
+#include "2s2h/DualScreen/DualScreenHUD.h"
 #include "interface/do_action_static/do_action_static.h"
 #include "misc/story_static/story_static.h"
 
@@ -9806,7 +9807,10 @@ void Interface_Draw(PlayState* play) {
         }
 
         Magic_DrawMeter(play);
-        Map_DrawMinimap(play);
+        // 2Screens2Dualkinian: the minimap is drawn on the bottom screen instead (2s2h/DualScreen).
+        if (!DualScreenHUD_MinimapOnBottom()) {
+            Map_DrawMinimap(play);
+        }
 
         if ((R_PAUSE_BG_PRERENDER_STATE != 2) && (R_PAUSE_BG_PRERENDER_STATE != 3)) {
             if (CVarGetInteger("gModes.MirroredWorld.State", 0)) {

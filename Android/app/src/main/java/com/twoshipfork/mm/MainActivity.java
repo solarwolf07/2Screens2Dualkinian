@@ -51,6 +51,7 @@ import android.view.Window;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
+import android.view.Surface;
 import android.widget.ImageView;
 
 //This class is the main SDLActivity and just sets up a bunch of default files and the input overlay
@@ -58,7 +59,9 @@ public class MainActivity extends SDLActivity{
 
     SharedPreferences preferences;
     private static final CountDownLatch setupLatch = new CountDownLatch(1);
-    private static String currentDataRootPath = "/storage/emulated/0/2S2H";
+    // 2Screens2Dualkinian: own folder so it never shares data with a normal 2Ship install on the device.
+    private static final String DATA_FOLDER_NAME = "2S2H-Duo";
+    private static String currentDataRootPath = "/storage/emulated/0/" + DATA_FOLDER_NAME;
     private static final String PREF_DATA_ROOT_PATH = "dataRootPath";
     private static final String PREF_LEGACY_DATA_MIGRATION_COMPLETE = "legacyDataMigrationComplete";
     private static final String PREF_TOUCH_CONTROLS_DISABLED = "touchControlsDisabled";
@@ -77,6 +80,7 @@ public class MainActivity extends SDLActivity{
     private AlertDialog setupProgressDialog;
     private boolean supportFilesNeedRefresh;
     private boolean recoverWithoutMods;
+    private DualScreenManager dualScreenManager;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -105,7 +109,25 @@ public class MainActivity extends SDLActivity{
         setupControllerOverlay();
         applyImmersiveFullscreen();
         attachController();
+
+        dualScreenManager = new DualScreenManager(this);
     }
+
+    @Override
+    protected void onDestroy() {
+        if (dualScreenManager != null) {
+            dualScreenManager.stop();
+            dualScreenManager = null;
+        }
+        super.onDestroy();
+    }
+
+    // 2Screens2Dualkinian: tell native code when the secondary display's Surface (hosted by
+    // DualScreenHudPresentation) appears or goes away. See mm/2s2h/DualScreen/DualScreenHUD.cpp.
+    public native void nativeSecondaryDisplaySurfaceChanged(Surface surface, int width, int height);
+    public native void nativeSecondaryDisplaySurfaceDestroyed();
+    // Touch on the secondary display (MotionEvent action, x, y in surface pixels). See DuoBottomMenu.cpp.
+    public native void nativeSecondaryDisplayTouch(int action, float x, float y);
 
     @Override
     public void loadLibraries() {
@@ -121,6 +143,9 @@ public class MainActivity extends SDLActivity{
     protected void onResume() {
         super.onResume();
         if (integrated != null) integrated.resume();
+        if (dualScreenManager != null) {
+            dualScreenManager.start();
+        }
         applyImmersiveFullscreen();
     }
 
@@ -304,7 +329,7 @@ public class MainActivity extends SDLActivity{
                 BuildConfig.APPLICATION_ID.equals("com.twoshipfork.mm.performancetestci")) {
             return new File(Environment.getExternalStorageDirectory(), "2S2H-performance-test");
         }
-        return new File(Environment.getExternalStorageDirectory(), "2S2H");
+        return new File(Environment.getExternalStorageDirectory(), DATA_FOLDER_NAME);
     }
 
     private void updateCurrentDataRootPath() {
@@ -349,7 +374,7 @@ public class MainActivity extends SDLActivity{
                     continue;
                 }
 
-                File sdFolder = new File(volumeRoot, "2S2H");
+                File sdFolder = new File(volumeRoot, DATA_FOLDER_NAME);
                 options.put(sdFolder.getAbsolutePath(),
                         new DataRootOption("SD card: " + sdFolder.getAbsolutePath(), sdFolder));
             }
@@ -1054,7 +1079,15 @@ public class MainActivity extends SDLActivity{
         if (integrated != null) integrated.resume();
     }); }
     public void editIntegratedLayout() { runOnUiThread(() -> { if (integrated != null) integrated.startEditing(); }); }
-    @Override protected void onPause() { if (integrated != null) integrated.suspend(); super.onPause(); }
+    @Override protected void onPause() {
+        // 2Screens2Dualkinian: dismiss the second-screen presentation right away (e.g. Home pressed); it is not
+        // tied to the activity's window and would otherwise keep showing a stale frame.
+        if (dualScreenManager != null) {
+            dualScreenManager.stop();
+        }
+        if (integrated != null) integrated.suspend();
+        super.onPause();
+    }
     @Override public void onBackPressed() { if (integrated == null || !integrated.cancelEditing()) super.onBackPressed(); }
     private Button button1, button2, button3, button4;
     private Button buttonA, buttonB, buttonX, buttonY;

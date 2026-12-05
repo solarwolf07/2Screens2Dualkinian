@@ -4,6 +4,7 @@
 #include "z64vismono.h"
 #include "z64visfbuf.h"
 #include <libultraship/bridge/consolevariablebridge.h>
+#include "2s2h/DualScreen/DualScreenHUD.h"
 
 // Variables are put before most headers as a hacky way to bypass bss reordering
 s16 sTransitionFillTimer;
@@ -1147,6 +1148,22 @@ void Play_PostWorldDraw(PlayState* this) {
 
     if (gSaveContext.gameMode == GAMEMODE_NORMAL) {
         Interface_Draw(this);
+        // 2Screens2Dualkinian: on dual-screen devices the bottom screen's pages (minimap, touch buttons, checklist,
+        // ...) are drawn into their own off-screen buffer, which DualScreenHUD_PresentFrame shows on the second
+        // display. Single-screen devices are unaffected (DualScreenHUD_IsActive() is always false for them).
+        if (DualScreenHUD_IsActive()) {
+            s32 bottomFrameBuffer = DualScreenHUD_GetFrameBufferId();
+            if (bottomFrameBuffer >= 0) {
+                OPEN_DISPS(this->state.gfxCtx);
+                gsSPSetFB(OVERLAY_DISP++, bottomFrameBuffer);
+                // Positions in this buffer use its own 4:3 space, not the main screen's aspect ratio.
+                DualScreenHUD_BeginHudPass();
+                DuoBottomScreen_Draw(this, &OVERLAY_DISP);
+                DualScreenHUD_EndHudPass();
+                gsSPResetFB(OVERLAY_DISP++);
+                CLOSE_DISPS(this->state.gfxCtx);
+            }
+        }
     }
 
     if (!IS_PAUSED(&this->pauseCtx) || (this->msgCtx.currentTextId != 0xFF)) {

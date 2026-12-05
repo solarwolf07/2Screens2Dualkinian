@@ -1,3 +1,9 @@
+> **2Screens2Dualkinian** is a fork of linkzenic's 2 Ship 2 Harkinian mobile port for the **Retroid Pocket Duo**:
+> the second screen shows the minimap, touch C-buttons, an automatic randomizer checklist, Quest Status, Masks and
+> run stats, and the settings menu. It installs next to the normal app and uses its own `2S2H-Duo` data folder.
+> Test builds: see the Releases page (`latest-duo` always has the newest). Not an official 2 Ship 2 Harkinian
+> release. Bring your own ROM; no game assets are included.
+
 # 2 Ship 2 Harkinian Ports
 
 Android, iOS, and tvOS ports of 2 Ship 2 Harkinian, based on the HarbourMasters

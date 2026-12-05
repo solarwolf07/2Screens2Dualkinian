@@ -825,6 +825,10 @@ elseif(CMAKE_SYSTEM_NAME STREQUAL "Android")
         ${OPUSFILE_TARGET}
         SDL2::SDL2
         Threads::Threads
+        # 2Screens2Dualkinian: 2s2h/DualScreen presents the bottom-screen buffer on a second display's Surface.
+        android
+        EGL
+        GLESv3
     )
 elseif(CMAKE_SYSTEM_NAME MATCHES "iOS|tvOS")
     set(THREADS_PREFER_PTHREAD_FLAG ON)
