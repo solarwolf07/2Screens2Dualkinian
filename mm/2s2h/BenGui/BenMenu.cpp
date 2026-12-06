@@ -1337,6 +1337,15 @@ void BenMenu::AddSettings() {
                          .DefaultIndex(1)
                          .Tooltip("Touch C-buttons and an Ocarina button under the randomizer checklist. The list "
                                   "gets shorter to make room for them."));
+        // Copy of Settings > Touch Controls > "Disable Touch Controls" (same CVar), for quick access.
+        AddWidget(duo, "Disable Touch Controls", WIDGET_CVAR_CHECKBOX)
+            .CVar("gSettings.TouchControls.Disabled")
+            .Callback([](WidgetInfo& info) {
+                SetMobileTouchControlsDisabled(CVarGetInteger("gSettings.TouchControls.Disabled", 0) != 0);
+            })
+            .Options(CheckboxOptions().Tooltip(
+                "Hides the on-screen touch controls on the main screen. Same setting as in Settings > Touch "
+                "Controls; the bottom screen's touch buttons are not affected."));
         AddWidget(duo, "Settings Menu", WIDGET_SEPARATOR_TEXT);
         AddWidget(duo, "Settings Menu on Bottom Screen", WIDGET_CVAR_CHECKBOX)
             .CVar(DUO_CVAR_MENU_ON_BOTTOM)

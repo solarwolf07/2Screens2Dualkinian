@@ -9,6 +9,7 @@
 #include "DuoBottomMenu.h"
 
 #include "DualScreenHUD.h"
+#include "2s2h/BenGui/BenMenu.h"
 
 #include <imgui.h>
 #include <imgui_internal.h>
@@ -335,6 +336,9 @@ bool DuoBottomMenu_Draw(const DuoBottomMenuHooks& hooks) {
     if (mainContext == nullptr) {
         return false;
     }
+    // The Menu Scale slider's callback runs while our context is current, so its change would land on our
+    // context and be overwritten below. Apply the saved scale to the main context here instead (no-op when unchanged).
+    BenGui::BenMenu::ApplyMobileMenuScale();
     ImGuiIO& mainIo = ImGui::GetIO();
     const ImGuiStyle mainStyle = ImGui::GetStyle();
     const float fontScale = mainIo.FontGlobalScale;
