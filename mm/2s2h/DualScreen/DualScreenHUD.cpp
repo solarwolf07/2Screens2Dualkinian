@@ -53,6 +53,26 @@ uint8_t DualScreenHUD_MinimapOnBottom(void) {
     return DualScreenHUD_IsActive() && CVarGetInteger(DUO_CVAR_MINIMAP_ON_BOTTOM, 1) != 0;
 }
 
+// Bottom-screen command lists: two, like the game's own GfxPools, so the list being drawn is never the one the
+// renderer may still be reading. Text costs ~25 commands per letter, so a full checklist or hint page needs far
+// more than the game's 0x800-command overlay buffer.
+static constexpr size_t kBottomListSize = 0x10000;
+static constexpr size_t kBottomListMargin = 0x1000; // room kept for the largest single drawing (minimap, panel)
+static Gfx sBottomLists[2][kBottomListSize];
+static int sBottomListIndex = 0;
+static const Gfx* sBottomListLimit = nullptr;
+
+Gfx* DualScreenHUD_BeginBottomList(void) {
+    sBottomListIndex ^= 1;
+    Gfx* list = sBottomLists[sBottomListIndex];
+    sBottomListLimit = list + (kBottomListSize - kBottomListMargin);
+    return list;
+}
+
+uint8_t DualScreenHUD_GfxHasRoom(const Gfx* gfx) {
+    return sBottomListLimit == nullptr || gfx < sBottomListLimit;
+}
+
 static float sSavedGfxAspectRatio = 0.0f;
 static bool sAspectRatioOverridden = false;
 

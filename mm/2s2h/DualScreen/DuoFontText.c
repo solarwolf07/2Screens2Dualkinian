@@ -4,6 +4,7 @@
 #include "global.h"
 #include "2s2h/ShipUtils.h"
 #include "DuoFontText.h"
+#include "DualScreenHUD.h"
 
 #define DUO_FONT_CELL 16
 
@@ -64,7 +65,7 @@ f32 DuoFont_Draw(Gfx** gfxp, f32 x, f32 y, f32 scale, const char* text, u8 r, u8
     for (; *text != '\0'; text++) {
         u8 c = (u8)*text;
         f32 advance = Ship_GetCharFontWidthNES(c) * scale;
-        if (x + advance > maxX) {
+        if (x + advance > maxX || !DualScreenHUD_GfxHasRoom(gfx)) {
             break;
         }
         if (c != ' ') {

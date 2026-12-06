@@ -37,6 +37,13 @@ int32_t DualScreenHUD_GetFrameBufferId(void);
 // per rendered frame from RunCommands (BenPort.cpp) while the main GL context is current. No-op elsewhere.
 void DualScreenHUD_PresentFrame(void);
 
+// The bottom screen's own command list (double-buffered, much larger than the game's overlay buffer). Returns
+// the start of this frame's list; the caller ends it with gSPEndDisplayList and calls it from OVERLAY_DISP.
+Gfx* DualScreenHUD_BeginBottomList(void);
+// False once `gfx` is near the end of the bottom list: drawing helpers then skip further commands instead of
+// overflowing it.
+uint8_t DualScreenHUD_GfxHasRoom(const Gfx* gfx);
+
 // Switch the renderer to the buffer's fixed 4:3 aspect for the bottom-screen pass, and back.
 void DualScreenHUD_BeginHudPass(void);
 void DualScreenHUD_EndHudPass(void);

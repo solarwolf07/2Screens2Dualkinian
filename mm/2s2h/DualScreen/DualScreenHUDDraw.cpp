@@ -44,7 +44,7 @@ static const uint8_t kPanelTint[3] = { 180, 180, 120 };
 extern "C" void DualScreenHUD_DrawRect(Gfx** gfxp, int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint8_t r,
                                        uint8_t g, uint8_t b, uint8_t a) {
     Gfx* gfx = *gfxp;
-    if (x1 <= x0 || y1 <= y0) {
+    if (x1 <= x0 || y1 <= y0 || !DualScreenHUD_GfxHasRoom(gfx)) {
         return;
     }
     gDPPipeSync(gfx++);
@@ -64,7 +64,7 @@ extern "C" void DualScreenHUD_DrawTexture(Gfx** gfxp, const void* tex, int32_t f
     Gfx* gfx = *gfxp;
     s32 dsdx;
     s32 dtdy;
-    if (x1 <= x0 || y1 <= y0 || tex == nullptr) {
+    if (x1 <= x0 || y1 <= y0 || tex == nullptr || !DualScreenHUD_GfxHasRoom(gfx)) {
         return;
     }
     dsdx = (s32)((texW * 1024.0f) / (x1 - x0));

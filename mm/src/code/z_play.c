@@ -1154,13 +1154,23 @@ void Play_PostWorldDraw(PlayState* this) {
         if (DualScreenHUD_IsActive()) {
             s32 bottomFrameBuffer = DualScreenHUD_GetFrameBufferId();
             if (bottomFrameBuffer >= 0) {
+                // The pages are drawn into their own command list (the overlay buffer is too small for the
+                // checklist's text, and an overflowing buffer makes the game drop the frame). OVERLAY_DISP points
+                // at that list while drawing, so code that writes to OVERLAY_DISP itself (the minimap) lands there.
+                Gfx* bottomList = DualScreenHUD_BeginBottomList();
+                Gfx* savedOverlay;
                 OPEN_DISPS(this->state.gfxCtx);
+                savedOverlay = OVERLAY_DISP;
+                OVERLAY_DISP = bottomList;
                 gsSPSetFB(OVERLAY_DISP++, bottomFrameBuffer);
                 // Positions in this buffer use its own 4:3 space, not the main screen's aspect ratio.
                 DualScreenHUD_BeginHudPass();
                 DuoBottomScreen_Draw(this, &OVERLAY_DISP);
                 DualScreenHUD_EndHudPass();
                 gsSPResetFB(OVERLAY_DISP++);
+                gSPEndDisplayList(OVERLAY_DISP++);
+                OVERLAY_DISP = savedOverlay;
+                gSPDisplayList(OVERLAY_DISP++, bottomList);
                 CLOSE_DISPS(this->state.gfxCtx);
             }
         }

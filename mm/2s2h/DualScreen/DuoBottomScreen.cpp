@@ -276,7 +276,7 @@ void DrawMapPage(PlayState* play, Gfx** gfxp) {
     }
     DualScreenHUD_DrawRect(gfxp, (s32)kMapBoxX0, (s32)kMapBoxY0, (s32)kMapBoxX1, (s32)boxY1, 0, 0, 0, 170);
     if (DualScreenHUD_MinimapOnBottom()) {
-        // MapDisp_DuoDrawMinimapInBox writes to OVERLAY_DISP, which is *gfxp.
+        // MapDisp_DuoDrawMinimapInBox writes to OVERLAY_DISP, which is *gfxp (the bottom list, see z_play.c).
         MapDisp_DuoDrawMinimapInBox(play, (s32)(kMapBoxX0 + kMapPad), (s32)(kMapBoxY0 + kMapPad),
                                     (s32)(kMapBoxX1 - kMapPad), (s32)(boxY1 - kMapPad), kMapMaxZoom);
     }
